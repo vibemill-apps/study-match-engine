@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>PassMatch – Study Techniques</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #1a1a2e; padding: 2rem; }
+        .container { max-width: 800px; margin: auto; background: white; border-radius: 1rem; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 2rem; }
+        h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .subtitle { color: #555; margin-bottom: 1.5rem; }
+        form { display: flex; flex-direction: column; gap: 1rem; }
+        label { font-weight: 600; }
+        input[type="text"], textarea { padding: 0.75rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; width: 100%; }
+        textarea { min-height: 80px; resize: vertical; }
+        button { background: #6c63ff; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #5a52e0; }
+        #results { margin-top: 2rem; }
+        .card { background: #f0f2ff; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem; border-left: 5px solid #6c63ff; }
+        .card h3 { font-size: 1.25rem; }
+        .card .description { color: #444; }
+        .card .score { font-size: 0.875rem; color: #888; }
+        .card .explanation { background: #e8eaff; padding: 0.5rem 0.75rem; border-radius: 6px; font-style: italic; }
+        .card .feedback { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        .card .feedback button { padding: 0.25rem 0.75rem; font-size: 0.875rem; background: #ddd; color: #333; border: none; border-radius: 4px; cursor: pointer; }
+        .card .feedback button:hover { background: #ccc; }
+        .card .thumbs-up:hover { background: #4caf50; color: white; }
+        .card .thumbs-down:hover { background: #f44336; color: white; }
+        .loading { text-align: center; padding: 2rem; color: #888; }
+        .error { color: #d32f2f; margin-top: 1rem; }
+        .no-results { color: #888; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 PassMatch</h1>
+        <p class="subtitle">Find the study techniques that actually work for you.</p>
+        
+        <form id="inputForm">
+            <label for="user_tags">Describe your learning style (tags, e.g. memory, visual, active_recall)</label>
+            <input type="text" id="user_tags" name="user_tags" placeholder="e.g. memory, visual, active_recall, spaced" />
+            
+            <label for="user_input">Or describe freely:</label>
+            <textarea id="user_input" name="user_input" placeholder="I have trouble remembering formulas, I like diagrams..."></textarea>
+            
+            <button type="submit">🔍 Get Recommendations</button>
+        </form>
+        
+        <div id="results"></div>
+    </div>
+    
+    <script>
+        document.getElementById('inputForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="loading">⏳ Analyzing your learning profile...</div>';
+            
+            const formData = new FormData(e.target);
+            try {
+                const response = await fetch('/recommend', {
+                    method: 'POST',
+                    body: formData
+                });
+                if (!response.ok) throw new Error('Server error');
+                const data = await response.json();
+                renderResults(data);
+            } catch (err) {
+                resultsDiv.innerHTML = `<div class="error">Error: ${err.message}</div>`;
+            }
+        });
+        
+        function renderResults(items) {
+            const container = document.getElementById('results');
+            if (!items || items.length === 0) {
+                container.innerHTML = '<div class="no-results">No matching techniques found. Try different tags.</div>';
+                return;
+            }
+            let html = '<h2>Your Personalized Recommendations</h2>';
+            items.forEach(item => {
+                html += `
+                    <div class="card" data-id="${item.id}">
+                        <h3>${item.name}</h3>
+                        <div class="description">${item.description}</div>
+                        <div class="score">Match score: ${item.score}</div>
+                        <div class="explanation">💡 ${item.explanation}</div>
+                        <div class="feedback">
+                            <button class="thumbs-up" onclick="sendFeedback(${item.id}, 1)">👍</button>
+                            <button class="thumbs-down" onclick="sendFeedback(${item.id}, -1)">👎</button>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        async function sendFeedback(techniqueId, rating) {
+            try {
+                const response = await fetch('/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ technique_id: techniqueId, rating: rating })
+                });
+                if (response.ok) {
+                    // Brief visual feedback
+                    const card = document.querySelector(`.card[data-id="${techniqueId}"]`);
+                    if (card) {
+                        const original = card.style.borderLeftColor;
+                        card.style.borderLeftColor = rating === 1 ? '#4caf50' : '#f44336';
+                        setTimeout(() => { card.style.borderLeftColor = original; }, 1000);
+                    }
+                }
+            } catch (err) {
+                console.error('Feedback error', err);
+            }
+        }
+    </script>
+</body>
+</html>
